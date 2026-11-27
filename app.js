@@ -7,6 +7,7 @@
   const END = '2026-12-03';
   const WEDDING = '2027-01-09';
   const KST = 'Asia/Seoul';
+  let reflectionSaveTimer = null;
   const KIND_LABELS = { strengthA:'근력 A', strengthB:'근력 B', tennis:'테니스', run:'러닝', walk:'걷기·회복', rest:'휴식', review:'주간 평가' };
   const EXERCISE_LABELS = { strength:'근력운동', tennis:'테니스', run:'러닝', walk:'걷기·언덕 걷기', mobility:'가동성·자세 운동', rest:'휴식' };
 
@@ -384,6 +385,19 @@
   async function sendMagicLink(){if(!supabaseClient){toast('먼저 Supabase 연결 정보를 저장하세요.');return;}const email=$('auth-email').value.trim();if(!email){toast('이메일 주소를 입력하세요.');return;}try{const {error}=await supabaseClient.auth.signInWithOtp({email,options:{emailRedirectTo:location.href}});if(error)throw error;$('auth-status').textContent='로그인 링크를 이메일로 보냈습니다. 같은 기기에서 이메일 링크를 열어 인증하세요.';toast('매직링크를 전송했습니다.');}catch(e){$('auth-status').textContent=`로그인 오류: ${e.message}`;}}
   async function signOut(){if(supabaseClient)await supabaseClient.auth.signOut();currentUser=null;updateSyncUI();toast('로그아웃했습니다. 이 기기의 로컬 기록은 유지됩니다.');}
 
+  function captureReflectionDraft(){
+    const day=touchDay(selectedDate);
+    day.reflection={...(day.reflection||{}),win:$('close-win').value,hard:$('close-hard').value,concern:$('close-concern').value,tomorrowConstraints:$('close-tomorrow').value,hunger:num($('close-hunger').value,5),stress:num($('close-stress').value,5),motivation:num($('close-motivation').value,5)};
+    day.updatedAt=new Date().toISOString();day.syncPending=true;
+    clearTimeout(reflectionSaveTimer);
+    reflectionSaveTimer=setTimeout(async()=>{try{await saveLocal();if(currentUser&&supabaseClient)await syncOneDay(selectedDate);}catch(e){console.warn('Reflection draft autosave failed',e);}},350);
+  }
+  function flushReflectionDraft(){
+    if(!reflectionSaveTimer)return;
+    clearTimeout(reflectionSaveTimer);reflectionSaveTimer=null;
+    try{localStorage.setItem('my-coach-state',JSON.stringify(state));}catch{}
+    saveLocal().catch(e=>console.warn('Reflection draft save failed',e));
+  }
   function bindEvents(){
     document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>showView(btn.dataset.view)));
     $('selected-date').addEventListener('change',e=>{selectedDate=e.target.value||todayISO();$('record-date').value=selectedDate;renderAll();});
@@ -394,6 +408,8 @@
     $('save-edited-plan').addEventListener('click',e=>{e.preventDefault();savePlanEditor();});
     $('save-measurement').addEventListener('click',saveMeasurement);
     ['close-hunger','close-stress','close-motivation'].forEach(id=>$(id).addEventListener('input',e=>{$(`${id}-value`).textContent=`${e.target.value}/10`;}));
+    ['close-win','close-hard','close-concern','close-tomorrow','close-hunger','close-stress','close-motivation'].forEach(id=>$(id).addEventListener('input',captureReflectionDraft));
+    window.addEventListener('pagehide',flushReflectionDraft);
     $('close-day-copy').addEventListener('click',closeDayAndCopy);$('reopen-day').addEventListener('click',reopenDay);
     $('fatigue-input').addEventListener('input',e=>$('fatigue-value').textContent=`${e.target.value}/10`);
     $('soreness-input').addEventListener('input',e=>$('soreness-value').textContent=`${e.target.value}/10`);
