@@ -119,6 +119,19 @@
           </article>
 
           <article class="card form-card"><div class="card-title-row"><h2>운동 기록</h2><span class="subtle">계획 수행 여부 무관</span></div>
+<div class="bulk-workout-box">
+<label for="workout-bulk-input">운동 기록 텍스트 붙여넣기</label>
+<textarea id="workout-bulk-input" rows="9" placeholder="예)
+1. 하체 | 바벨 백스쿼트 (종목 볼륨 625kg)
+1세트: 15kg × 15회
+2세트: 40kg × 10회
+2. 가슴 | 벤치프레스 (종목 볼륨 1,460kg)
+1세트: 15kg × 20회
+2세트: 55kg × 8회"></textarea>
+<p class="micro-note">운동 기록 텍스트를 붙여넣으면 종목·부위·각 세트의 중량과 반복 수를 자동으로 읽습니다.</p>
+<button class="btn btn-primary full" id="import-workout-text">텍스트에서 운동 일괄 입력</button>
+<div id="workout-bulk-preview" class="bulk-workout-preview" aria-live="polite"></div>
+</div>
             <div class="form-grid two">
               <label>운동 종류<select id="workout-type"><option value="strength">근력운동</option><option value="tennis">테니스</option><option value="run">러닝</option><option value="walk">걷기·언덕 걷기</option><option value="mobility">가동성·자세 운동</option><option value="rest">휴식</option></select></label>
               <label>시작 시간<input type="time" id="workout-start" value="20:15" /></label>
