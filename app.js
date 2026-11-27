@@ -180,7 +180,7 @@
   function entryMarkup(x,type){
     let main='',sub='';
     if(type==='meal'){main=`${x.time||''} · ${x.type||'식사'} · ${x.name||''}`;sub=`단백질 ${num(x.protein)}g · ${x.kcal?`${num(x.kcal)}kcal`:'열량 미입력'}`;}
-    if(type==='workout'){main=`${EXERCISE_LABELS[x.type]||x.type} · ${x.name||'세션'}`;sub=[x.duration?`${x.duration}분`:'',x.sets?`${x.sets}세트`:'',x.weight?`${x.weight}kg`:'',x.distance?`${x.distance}km`:'',x.rpe?`RPE ${x.rpe}`:''].filter(Boolean).join(' · ')||'상세 수치 미입력';}
+    if(type==='workout'){main=`${x.category?x.category+' | ':''}${EXERCISE_LABELS[x.type]||x.type} · ${x.name||'세션'}`;const detail=Array.isArray(x.setDetails)?x.setDetails.map((s,i)=>`${i+1}세트 ${s.weight}kg × ${s.reps}회`).join(' / '):'';sub=[x.sets?`${x.sets}세트`:'',x.volume?`종목 볼륨 ${Number(x.volume).toLocaleString('ko-KR')}kg`:'',detail,x.duration?`${x.duration}분`:'',x.rpe?`RPE ${x.rpe}`:''].filter(Boolean).join(' · ')||'상세 수치 미입력';}
     if(type==='alcohol'){main=`${x.name} · ${x.ml}ml · ${x.abv}%`;sub=`순수 알코올 ${num(x.grams).toFixed(1)}g${x.note?` · ${x.note}`:''}`;}
     return `<div class="entry-row"><div><strong>${escapeHtml(main)}</strong><small>${escapeHtml(sub)}</small></div><button data-delete-type="${type}" data-delete-id="${escapeHtml(x.id)}">삭제</button></div>`;
   }
@@ -202,6 +202,36 @@
     const name=$('meal-name').value.trim();if(!name){toast('먹은 음식과 양을 입력하세요.');return;}
     const day=touchDay(selectedDate);day.meals.push({id:uid(),time:$('meal-time').value,type:$('meal-type').value,name,kcal:num($('meal-kcal').value),protein:num($('meal-protein').value),carbs:num($('meal-carbs').value),fat:num($('meal-fat').value),note:$('meal-note').value.trim()});
     ['meal-name','meal-kcal','meal-protein','meal-carbs','meal-fat','meal-note'].forEach(id=>$(id).value='');await commitDay(selectedDate);toast('식사 기록을 추가했습니다.');
+  }
+  function parseWorkoutText(raw){
+    const lines=String(raw||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const items=[];let current=null;const errors=[];
+    const header=/^\d+\.\s*(.+?)\s*\|\s*(.+?)(?:\s*\(\s*종목\s*볼륨\s*([\d,]+(?:\.\d+)?)\s*kg\s*\))?$/i;
+    const setPattern=/^(\d+)\s*세트\s*:\s*([\d,.]+)\s*kg\s*[×xX*]\s*([\d,.]+)\s*회$/i;
+    for(const line of lines){
+      const h=line.match(header);
+      if(h){if(current)items.push(current);current={category:h[1].trim(),name:h[2].trim(),declaredVolume:h[3]?Number(h[3].replace(/,/g,'')):null,setDetails:[]};continue;}
+      const s=line.match(setPattern);
+      if(s&&current){current.setDetails.push({setNo:Number(s[1]),weight:Number(s[2].replace(/,/g,'')),reps:Number(s[3].replace(/,/g,''))});continue;}
+      errors.push(line);
+    }
+    if(current)items.push(current);
+    return {items:items.filter(x=>x.setDetails.length),errors,emptyHeaders:items.filter(x=>!x.setDetails.length).map(x=>x.name)};
+  }
+  async function importWorkoutText(){
+    const parsed=parseWorkoutText($('workout-bulk-input').value);
+    const preview=$('workout-bulk-preview');
+    if(!parsed.items.length){preview.textContent='인식한 운동이 없습니다. 예시 형식과 줄바꿈을 확인해 주세요.';toast('운동 텍스트를 읽지 못했습니다.');return;}
+    const records=parsed.items.map(x=>{
+      const setDetails=x.setDetails.sort((a,b)=>a.setNo-b.setNo).map(s=>({weight:s.weight,reps:s.reps}));
+      const volume=setDetails.reduce((sum,s)=>sum+s.weight*s.reps,0);
+      return {id:uid(),type:'strength',category:x.category,name:x.name,start:'',duration:0,sets:setDetails.length,reps:setDetails.map(s=>s.reps).join('/'),weight:0,rir:'',distance:0,pace:'',rpe:0,note:'',setDetails,volume,declaredVolume:x.declaredVolume};
+    });
+    touchDay(selectedDate).workouts.push(...records);
+    await commitDay(selectedDate);
+    preview.textContent=records.map(x=>x.category+' | '+x.name+': '+x.sets+'세트, '+x.volume.toLocaleString('ko-KR')+'kg').join('\n')+(parsed.errors.length?'\n읽지 못한 줄: '+parsed.errors.join(' / '):'')+(parsed.emptyHeaders.length?'\n세트가 없는 종목: '+parsed.emptyHeaders.join(', '):'');
+    $('workout-bulk-input').value='';
+    toast(records.length+'개 종목을 운동 기록에 추가했습니다.');
   }
   async function addWorkout(){
     const day=touchDay(selectedDate),type=$('workout-type').value,name=$('exercise-name').value.trim()||EXERCISE_LABELS[type];
@@ -367,7 +397,7 @@
     $('close-day-copy').addEventListener('click',closeDayAndCopy);$('reopen-day').addEventListener('click',reopenDay);
     $('fatigue-input').addEventListener('input',e=>$('fatigue-value').textContent=`${e.target.value}/10`);
     $('soreness-input').addEventListener('input',e=>$('soreness-value').textContent=`${e.target.value}/10`);
-    $('add-meal').addEventListener('click',addMeal);$('add-workout').addEventListener('click',addWorkout);$('add-alcohol').addEventListener('click',addAlcohol);
+    $('add-meal').addEventListener('click',addMeal);$('add-workout').addEventListener('click',addWorkout);$('add-alcohol').addEventListener('click',addAlcohol);$('import-workout-text').addEventListener('click',importWorkoutText);
     $('alcohol-ml').addEventListener('input',alcoholCalc);$('alcohol-abv').addEventListener('input',alcoholCalc);
     document.body.addEventListener('click',e=>{const b=e.target.closest('[data-delete-type]');if(b)deleteEntry(b.dataset.deleteType,b.dataset.deleteId);});
     $('copy-coach-brief').addEventListener('click',copyCoachBrief);$('apply-coach-plan').addEventListener('click',requestApplyCoachPlan);$('confirm-apply').addEventListener('click',confirmApply);$('cancel-apply').addEventListener('click',()=>$('apply-dialog').close());$('close-apply').addEventListener('click',()=>$('apply-dialog').close());
