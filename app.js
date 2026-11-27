@@ -170,7 +170,7 @@
     $('weight-input').value=b.weight??'';$('waist-input').value=b.waist??'';$('sleep-input').value=b.sleep??'';$('steps-input').value=b.steps??'';
     $('fatigue-input').value=b.fatigue??3;$('soreness-input').value=b.soreness??2;$('fatigue-value').textContent=`${$('fatigue-input').value}/10`;$('soreness-value').textContent=`${$('soreness-input').value}/10`;
     $('pain-input').checked=!!b.pain;$('condition-note').value=b.note??'';
-    const r=day.reflection||{};$('close-win').value=r.win??'';$('close-hard').value=r.hard??'';$('close-concern').value=r.concern??'';$('close-tomorrow').value=r.tomorrowConstraints??'';$('close-hunger').value=r.hunger??5;$('close-stress').value=r.stress??5;$('close-motivation').value=r.motivation??5;
+    const r=day.reflection||{};[['close-win',r.win??''],['close-hard',r.hard??''],['close-concern',r.concern??''],['close-tomorrow',r.tomorrowConstraints??''],['close-hunger',r.hunger??5],['close-stress',r.stress??5],['close-motivation',r.motivation??5]].forEach(([id,value])=>{const field=$(id);if(document.activeElement!==field)field.value=value;});
     $('close-hunger-value').textContent=`${$('close-hunger').value}/10`;$('close-stress-value').textContent=`${$('close-stress').value}/10`;$('close-motivation-value').textContent=`${$('close-motivation').value}/10`;
     $('day-close-status-record').textContent=day.close?.status==='closed'?`마감 완료 · ${new Date(day.close.closedAt).toLocaleString('ko-KR')}`:day.close?.status==='updated_after_close'?'마감 후 기록이 수정되었습니다. 재마감해야 최신 내용이 상담 자료에 포함됩니다.':day.close?.status==='reopened'?'마감이 해제되었습니다.': '아직 마감하지 않았습니다.';
     $('reopen-day').hidden=!day.close||day.close.status==='reopened';
