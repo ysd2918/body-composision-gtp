@@ -128,25 +128,25 @@
 2. 가슴 | 벤치프레스 (종목 볼륨 1,460kg)
 1세트: 15kg × 20회
 2세트: 55kg × 8회"></textarea>
-<p class="micro-note">운동 기록 텍스트를 붙여넣으면 종목·부위·각 세트의 중량과 반복 수를 자동으로 읽습니다.</p>
+<p class="micro-note">운동 기록 텍스트를 붙여넣으면 종목·부위·각 세트의 중량과 반복 수를 자동으로 읽습니다. RIR은 직접 입력하지 않아도 됩니다. 제가 과거 기록과 중량·반복 변화로 추정합니다.</p>
 <button class="btn btn-primary full" id="import-workout-text">텍스트에서 운동 일괄 입력</button>
 <div id="workout-bulk-preview" class="bulk-workout-preview" aria-live="polite"></div>
 </div>
             <div class="form-grid two">
-              <label>운동 종류<select id="workout-type"><option value="strength">근력운동</option><option value="tennis">테니스</option><option value="run">러닝</option><option value="walk">걷기·언덕 걷기</option><option value="mobility">가동성·자세 운동</option><option value="rest">휴식</option></select></label>
+              <label>운동 종류<select id="workout-type"><option value="strength">근력운동</option><option value="hiit">HIIT · 고강도 유산소</option><option value="tennis">테니스</option><option value="run">러닝</option><option value="walk">걷기·언덕 걷기</option><option value="mobility">가동성·자세 운동</option><option value="rest">휴식</option></select></label>
               <label>시작 시간<input type="time" id="workout-start" value="20:15" /></label>
               <label>운동명<input type="text" id="exercise-name" placeholder="예: 바벨 백스쿼트" /></label>
               <label>운동 시간 (분)<input type="number" min="0" id="workout-duration" placeholder="50" /></label>
-              <label>세트 수<input type="number" min="0" id="workout-sets" placeholder="2" /></label>
-              <label>반복 수<input type="text" id="workout-reps" placeholder="8" /></label>
-              <label>중량 (kg)<input type="number" min="0" step="0.5" id="workout-weight" placeholder="선택" /></label>
-              <label>RIR<input type="number" min="0" max="10" id="workout-rir" placeholder="4" /></label>
-              <label>거리 (km)<input type="number" min="0" step="0.01" id="workout-distance" placeholder="러닝 시" /></label>
-              <label>평균 페이스<input type="text" id="workout-pace" placeholder="예: 5:45 /km" /></label>
-              <label>자각 강도 RPE<input type="number" min="1" max="10" id="workout-rpe" placeholder="6" /></label>
+              <label id="workout-sets-field">세트 수<input type="number" min="0" id="workout-sets" placeholder="2" /></label>
+              <label id="workout-reps-field">반복 수<input type="text" id="workout-reps" placeholder="8" /></label>
+              <label id="workout-weight-field">중량 (kg)<input type="number" min="0" step="0.5" id="workout-weight" placeholder="선택" /></label>
+              
+              <label id="workout-distance-field">거리 (km)<input type="number" min="0" step="0.01" id="workout-distance" placeholder="러닝 시" /></label>
+              <label id="workout-pace-field">평균 페이스<input type="text" id="workout-pace" placeholder="예: 5:45 /km" /></label>
+              
               <label>통증·특이사항<input type="text" id="workout-note" placeholder="없음 또는 부위·상황" /></label>
             </div>
-            <button class="btn btn-primary full" id="add-workout">운동 기록 추가</button>
+            <p class="micro-note" id="hiit-record-note">HIIT은 보통 25분을 기준으로 고강도 유산소 세션 1회로 기록합니다. 세트·반복 수는 입력하지 않습니다.</p><button class="btn btn-primary full" id="add-workout">운동 기록 추가</button>
             <div id="workout-entries" class="entry-list"></div>
           </article>
 
