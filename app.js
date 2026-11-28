@@ -9,7 +9,7 @@
   const KST = 'Asia/Seoul';
   let reflectionSaveTimer = null;
   const KIND_LABELS = { strengthA:'근력 A', strengthB:'근력 B', tennis:'테니스', run:'러닝', walk:'걷기·회복', rest:'휴식', review:'주간 평가' };
-  const EXERCISE_LABELS = { strength:'근력운동', tennis:'테니스', run:'러닝', walk:'걷기·언덕 걷기', mobility:'가동성·자세 운동', rest:'휴식' };
+  const EXERCISE_LABELS = { strength:'근력운동', hiit:'HIIT · 고강도 유산소', tennis:'테니스', run:'러닝', walk:'걷기·언덕 걷기', mobility:'가동성·자세 운동', rest:'휴식' };
 
   const todayISO = () => {
     const d = new Date();
@@ -181,7 +181,7 @@
   function entryMarkup(x,type){
     let main='',sub='';
     if(type==='meal'){main=`${x.time||''} · ${x.type||'식사'} · ${x.name||''}`;sub=`단백질 ${num(x.protein)}g · ${x.kcal?`${num(x.kcal)}kcal`:'열량 미입력'}`;}
-    if(type==='workout'){main=`${x.category?x.category+' | ':''}${EXERCISE_LABELS[x.type]||x.type} · ${x.name||'세션'}`;const detail=Array.isArray(x.setDetails)?x.setDetails.map((s,i)=>`${i+1}세트 ${s.weight}kg × ${s.reps}회`).join(' / '):'';sub=[x.sets?`${x.sets}세트`:'',x.volume?`종목 볼륨 ${Number(x.volume).toLocaleString('ko-KR')}kg`:'',detail,x.duration?`${x.duration}분`:'',x.rpe?`RPE ${x.rpe}`:''].filter(Boolean).join(' · ')||'상세 수치 미입력';}
+    if(type==='workout'){main=`${x.category?x.category+' | ':''}${EXERCISE_LABELS[x.type]||x.type} · ${x.name||'세션'}`;const detail=Array.isArray(x.setDetails)?x.setDetails.map((s,i)=>`${i+1}세트 ${s.weight}kg × ${s.reps}회`).join(' / '):'';sub=[x.type==='hiit'?'고강도 유산소 세션 1회':'',x.type!=='hiit'&&x.sets?`${x.sets}세트`:'',x.volume?`종목 볼륨 ${Number(x.volume).toLocaleString('ko-KR')}kg`:'',detail,x.duration?`${x.duration}분`:''].filter(Boolean).join(' · ')||'상세 수치 미입력';}
     if(type==='alcohol'){main=`${x.name} · ${x.ml}ml · ${x.abv}%`;sub=`순수 알코올 ${num(x.grams).toFixed(1)}g${x.note?` · ${x.note}`:''}`;}
     return `<div class="entry-row"><div><strong>${escapeHtml(main)}</strong><small>${escapeHtml(sub)}</small></div><button data-delete-type="${type}" data-delete-id="${escapeHtml(x.id)}">삭제</button></div>`;
   }
@@ -234,10 +234,18 @@
     $('workout-bulk-input').value='';
     toast(records.length+'개 종목을 운동 기록에 추가했습니다.');
   }
+  function updateWorkoutFields(){
+    const hiit=$('workout-type').value==='hiit';
+    ['workout-sets-field','workout-reps-field','workout-weight-field','workout-distance-field','workout-pace-field'].forEach(id=>{const el=$(id);if(el)el.hidden=hiit;});
+    if(hiit&&!$('workout-duration').value)$('workout-duration').value='25';
+    if(hiit&&!$('exercise-name').value)$('exercise-name').value='Growingannanas 전신 HIIT';
+    $('hiit-record-note').hidden=!hiit;
+  }
   async function addWorkout(){
-    const day=touchDay(selectedDate),type=$('workout-type').value,name=$('exercise-name').value.trim()||EXERCISE_LABELS[type];
-    day.workouts.push({id:uid(),type,name,start:$('workout-start').value,duration:num($('workout-duration').value),sets:num($('workout-sets').value),reps:$('workout-reps').value.trim(),weight:num($('workout-weight').value),rir:$('workout-rir').value===''?'':num($('workout-rir').value),distance:num($('workout-distance').value),pace:$('workout-pace').value.trim(),rpe:num($('workout-rpe').value),note:$('workout-note').value.trim()});
-    ['exercise-name','workout-duration','workout-sets','workout-reps','workout-weight','workout-rir','workout-distance','workout-pace','workout-rpe','workout-note'].forEach(id=>$(id).value='');await commitDay(selectedDate);toast('운동 기록을 추가했습니다.');
+    const day=touchDay(selectedDate),type=$('workout-type').value,hiit=type==='hiit';
+    const name=$('exercise-name').value.trim()||(hiit?'Growingannanas 전신 HIIT':EXERCISE_LABELS[type]);
+    day.workouts.push({id:uid(),type,name,start:$('workout-start').value,duration:num($('workout-duration').value,hiit?25:0),sets:hiit?0:num($('workout-sets').value),reps:hiit?'':$('workout-reps').value.trim(),weight:hiit?0:num($('workout-weight').value),distance:hiit?0:num($('workout-distance').value),pace:hiit?'':$('workout-pace').value.trim(),intensityClass:hiit?'vigorous_aerobic':undefined,sessionCount:hiit?1:undefined,note:$('workout-note').value.trim()});
+    ['exercise-name','workout-duration','workout-sets','workout-reps','workout-weight','workout-distance','workout-pace','workout-note'].forEach(id=>$(id).value='');await commitDay(selectedDate);updateWorkoutFields();toast('운동 기록을 추가했습니다.');
   }
   function alcoholCalc(){const g=num($('alcohol-ml').value)*num($('alcohol-abv').value)/100*0.789;$('alcohol-result').value=$('alcohol-ml').value&&$('alcohol-abv').value?`${g.toFixed(1)}g`:'';}
   async function addAlcohol(){
@@ -413,7 +421,7 @@
     $('close-day-copy').addEventListener('click',closeDayAndCopy);$('reopen-day').addEventListener('click',reopenDay);
     $('fatigue-input').addEventListener('input',e=>$('fatigue-value').textContent=`${e.target.value}/10`);
     $('soreness-input').addEventListener('input',e=>$('soreness-value').textContent=`${e.target.value}/10`);
-    $('add-meal').addEventListener('click',addMeal);$('add-workout').addEventListener('click',addWorkout);$('add-alcohol').addEventListener('click',addAlcohol);$('import-workout-text').addEventListener('click',importWorkoutText);
+    $('add-meal').addEventListener('click',addMeal);$('add-workout').addEventListener('click',addWorkout);$('add-alcohol').addEventListener('click',addAlcohol);$('import-workout-text').addEventListener('click',importWorkoutText);$('workout-type').addEventListener('change',updateWorkoutFields);updateWorkoutFields();
     $('alcohol-ml').addEventListener('input',alcoholCalc);$('alcohol-abv').addEventListener('input',alcoholCalc);
     document.body.addEventListener('click',e=>{const b=e.target.closest('[data-delete-type]');if(b)deleteEntry(b.dataset.deleteType,b.dataset.deleteId);});
     $('copy-coach-brief').addEventListener('click',copyCoachBrief);$('apply-coach-plan').addEventListener('click',requestApplyCoachPlan);$('confirm-apply').addEventListener('click',confirmApply);$('cancel-apply').addEventListener('click',()=>$('apply-dialog').close());$('close-apply').addEventListener('click',()=>$('apply-dialog').close());
