@@ -10,14 +10,12 @@
     sleepLowHours: 6,
     fatigueHigh: 8,
     sorenessHigh: 8,
-    highRpeThreshold: 9,
     alcoholDowngradeThresholdG: 10,
     alcoholDowngrade: true,
     painDowngrade: true,
     proteinMin: 120,
     proteinMax: 130,
     minimumStrengthRestHours: 48,
-    maxEasyRunRpe: 4,
     strengthSessionsTarget: 2
   });
 
@@ -25,12 +23,10 @@
     sleepLowHours: [4, 9],
     fatigueHigh: [5, 10],
     sorenessHigh: [5, 10],
-    highRpeThreshold: [7, 10],
     alcoholDowngradeThresholdG: [0, 40],
     proteinMin: [80, 200],
     proteinMax: [80, 220],
     minimumStrengthRestHours: [24, 96],
-    maxEasyRunRpe: [2, 7],
     strengthSessionsTarget: [1, 4]
   });
   const BOOLEAN_RULES = ['alcoholDowngrade', 'painDowngrade'];
@@ -109,8 +105,7 @@
     const fatigue = body.fatigue === '' || body.fatigue === null || body.fatigue === undefined ? null : number(body.fatigue);
     const soreness = body.soreness === '' || body.soreness === null || body.soreness === undefined ? null : number(body.soreness);
     const previousWorkouts = previous.workouts || [];
-    const maxRpe = previousWorkouts.reduce((max, workout) => Math.max(max, number(workout.rpe, 0)), 0);
-    const previousRunRpe = previousWorkouts.filter(workout => workout.type === 'run').reduce((max, workout) => Math.max(max, number(workout.rpe, 0)), 0);
+    const previousDayHiitMinutes = previousWorkouts.filter(workout => workout.type === 'hiit').reduce((sum, workout) => sum + number(workout.duration, 25), 0);
     const highIntensity = ['strengthA', 'strengthB', 'run', 'tennis'].includes(kind);
     const recoverySignals = [];
 
@@ -129,8 +124,6 @@
       if (sleep !== null && sleep < activeRules.sleepLowHours) recoverySignals.push(`수면 ${sleep.toFixed(1)}시간`);
       if (fatigue !== null && fatigue >= activeRules.fatigueHigh) recoverySignals.push(`피로 ${fatigue}/10`);
       if (soreness !== null && soreness >= activeRules.sorenessHigh) recoverySignals.push(`근육통 ${soreness}/10`);
-      if (maxRpe >= activeRules.highRpeThreshold) recoverySignals.push(`전날 최고 RPE ${maxRpe}/10`);
-      if (previousRunRpe > activeRules.maxEasyRunRpe) recoverySignals.push(`전날 러닝 RPE ${previousRunRpe}/10 (이지 상한 ${activeRules.maxEasyRunRpe})`);
 
       if (activeRules.alcoholDowngrade && totals.alcohol >= activeRules.alcoholDowngradeThresholdG && highIntensity) {
         kind = 'walk';
@@ -188,6 +181,7 @@
     }
     const weekStart = addDays(date, -6);
     const weeklyStrengthSessions = Object.entries(logs).filter(([logDate]) => logDate >= weekStart && logDate < date).filter(([, log]) => (log.workouts || []).some(workout => workout.type === 'strength')).length;
+    const weeklyHiitSessions = Object.entries(logs).filter(([logDate]) => logDate >= weekStart && logDate < date).reduce((sum, [, log]) => sum + (log.workouts || []).filter(workout => workout.type === 'hiit').length, 0);
     if (['strengthA', 'strengthB'].includes(kind) && weeklyStrengthSessions >= activeRules.strengthSessionsTarget) {
       adjustments.push(`최근 7일에 근력운동 ${weeklyStrengthSessions}회를 이미 기록했습니다. 주간 목표 ${activeRules.strengthSessionsTarget}회를 넘겨 추가할 경우 회복 상태를 먼저 확인합니다.`);
       triggers.push('weekly_strength_target_reached');
@@ -209,7 +203,7 @@
         evaluatedDate: date,
         previousDate,
         triggers,
-        observed: { currentMorningSleepHours: sleep, currentMorningFatigue10: fatigue, currentMorningSoreness10: soreness, previousDayMaxRpe: maxRpe, previousDayRunRpe: previousRunRpe, previousDayAlcoholG: Number(totals.alcohol.toFixed(1)), previousDayProteinG: Number(totals.protein.toFixed(1)), weeklyStrengthSessions, weeklyStrengthSessionsTarget: activeRules.strengthSessionsTarget },
+        observed: { currentMorningSleepHours: sleep, currentMorningFatigue10: fatigue, currentMorningSoreness10: soreness, previousDayHiitMinutes: previousDayHiitMinutes, weeklyHiitSessions, previousDayAlcoholG: Number(totals.alcohol.toFixed(1)), previousDayProteinG: Number(totals.protein.toFixed(1)), weeklyStrengthSessions, weeklyStrengthSessionsTarget: activeRules.strengthSessionsTarget },
         thresholds: { ...activeRules }
       }
     };
