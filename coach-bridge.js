@@ -35,9 +35,10 @@
         estimated_total_kcal: Number((t.kcal + t.alcohol * 7).toFixed(0))
       },
       workouts: (day.workouts || []).map(w => compact({
-        type: w.type, name: w.name, duration_min: w.duration,
+        type: w.type, category: w.category, name: w.name, duration_min: w.duration,
+        sets: w.sets, reps: w.reps, weight_kg: w.weight, set_details: w.setDetails,
         distance_km: w.distance, pace: w.pace, start: w.start,
-        exercises: w.exercises, note: w.note
+        intensity: w.intensityClass, session_count: w.sessionCount, note: w.note
       })),
       alcohol: (day.alcohol || []).map(a => compact({
         name: a.name, volume_ml: a.ml, abv_percent: a.abv, ethanol_g: a.grams, note: a.note
