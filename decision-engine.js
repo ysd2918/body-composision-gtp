@@ -99,7 +99,14 @@
     const previousDate = addDays(date, -1);
     const currentDay = logs[date] || {};
     const previous = logs[previousDate] || {};
-    const body = currentDay.body || {};
+    const currentBody = currentDay.body || {};
+    const previousBody = previous.body || {};
+    const hasCheckinValue = body => ['sleep', 'fatigue', 'soreness', 'pain'].some(key => body[key] !== '' && body[key] !== null && body[key] !== undefined);
+    // For a next-day plan, use the check-in attached to the previous closed day
+    // when the evaluated date has no check-in of its own.
+    const useCurrentCheckin = hasCheckinValue(currentBody);
+    const body = useCurrentCheckin ? currentBody : previousBody;
+    const checkinDate = useCurrentCheckin ? date : previousDate;
     const totals = dayTotals(previous);
     const sleep = body.sleep === '' || body.sleep === null || body.sleep === undefined ? null : number(body.sleep);
     const fatigue = body.fatigue === '' || body.fatigue === null || body.fatigue === undefined ? null : number(body.fatigue);
@@ -189,8 +196,13 @@
       adjustments.push(`최근 7일 근력운동 기록은 ${weeklyStrengthSessions}/${activeRules.strengthSessionsTarget}회입니다. 회복이 확보되면 이후 일정에 분산해 수행하고 오늘 몰아서 보충하지 않습니다.`);
       triggers.push('weekly_strength_target_context');
     }
-    if (sleep === null || fatigue === null || soreness === null) {
-      adjustments.push('전날 회복 지표 일부가 미기록입니다. 운동 전 실제 컨디션을 확인하고 계획보다 강도를 낮출 수 있습니다.');
+    const missingRecoveryFields = [
+      ...(sleep === null ? ['sleep'] : []),
+      ...(fatigue === null ? ['fatigue'] : []),
+      ...(soreness === null ? ['soreness'] : [])
+    ];
+    if (missingRecoveryFields.length) {
+      adjustments.push(`회복 체크인(${checkinDate})에서 ${missingRecoveryFields.join(', ')} 항목이 비어 있습니다. 운동 전 실제 컨디션을 확인합니다.`);
       triggers.push('incomplete_recovery_checkin');
     }
 
@@ -203,7 +215,7 @@
         evaluatedDate: date,
         previousDate,
         triggers,
-        observed: { currentMorningSleepHours: sleep, currentMorningFatigue10: fatigue, currentMorningSoreness10: soreness, previousDayHiitMinutes: previousDayHiitMinutes, weeklyHiitSessions, previousDayAlcoholG: Number(totals.alcohol.toFixed(1)), previousDayProteinG: Number(totals.protein.toFixed(1)), weeklyStrengthSessions, weeklyStrengthSessionsTarget: activeRules.strengthSessionsTarget },
+        observed: { recoveryCheckinDate: checkinDate, recoveryCheckinSource: useCurrentCheckin ? 'evaluated_day' : 'previous_day_fallback', recoverySleepHours: sleep, recoveryFatigue10: fatigue, recoverySoreness10: soreness, recoveryPain: !!body.pain, missingRecoveryFields, previousDayHiitMinutes, weeklyHiitSessions, previousDayAlcoholG: Number(totals.alcohol.toFixed(1)), previousDayProteinG: Number(totals.protein.toFixed(1)), weeklyStrengthSessions, weeklyStrengthSessionsTarget: activeRules.strengthSessionsTarget },
         thresholds: { ...activeRules }
       }
     };
