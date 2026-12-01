@@ -57,7 +57,13 @@
 
   function buildDailyBrief({ state, date, assessment }) {
     const nextDate = addDays(date, 1);
-    const dates = Object.keys(state.logs || {}).filter(d => d <= date).sort();
+    const dates = Object.keys(state.logs || {}).filter(d => {
+      if (d > date) return false;
+      const day = state.logs[d] || {};
+      return d === date || Object.keys(day.body || {}).some(k => day.body[k] !== '' && day.body[k] !== null && day.body[k] !== undefined) ||
+        (day.meals || []).length > 0 || (day.workouts || []).length > 0 || (day.alcohol || []).length > 0 ||
+        Object.values(day.reflection || {}).some(v => v !== '' && v !== null && v !== undefined) || !!day.close;
+    }).sort();
     const recentDates = dates.slice(-7);
     const recentRecords = recentDates.map((dayDate, index) => {
       const day = state.logs[dayDate] || {};
@@ -68,8 +74,8 @@
     const olderSummary = olderDays.length ? {
       period: [olderDates[0], olderDates[olderDates.length - 1]],
       logged_days: olderDays.length,
-      weight_kg: olderDays.map(d => Number(d.body?.weight)).filter(Number.isFinite),
-      waist_cm: olderDays.map(d => Number(d.body?.waist)).filter(Number.isFinite),
+      weight_kg: olderDays.map(d => d.body?.weight).filter(v => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number),
+      waist_cm: olderDays.map(d => d.body?.waist).filter(v => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number),
       average_protein_g: Number((olderDays.reduce((s, d) => s + totals(d).protein, 0) / olderDays.length).toFixed(1)),
       alcohol_days: olderDays.filter(d => totals(d).alcohol > 0).length,
       alcohol_total_g: Number(olderDays.reduce((s, d) => s + totals(d).alcohol, 0).toFixed(1)),
