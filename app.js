@@ -8,6 +8,7 @@
   const WEDDING = '2027-01-09';
   const KST = 'Asia/Seoul';
   let reflectionSaveTimer = null;
+  let bodySaveTimer = null;
   const KIND_LABELS = { strengthA:'근력 A', strengthB:'근력 B', tennis:'테니스', run:'러닝', walk:'걷기·회복', rest:'휴식', review:'주간 평가' };
   const EXERCISE_LABELS = { strength:'근력운동', hiit:'HIIT · 고강도 유산소', tennis:'테니스', run:'러닝', walk:'걷기·언덕 걷기', mobility:'가동성·자세 운동', rest:'휴식' };
 
@@ -167,9 +168,8 @@
   function nextMeasurementDate(date){let d=date;for(let i=0;i<8;i++){if(isMeasureDay(d)&&d>date)return d;d=addDays(d,1);}return addDays(date,7);}
   function renderRecord(){
     const day=touchDay(selectedDate),b=day.body;
-    $('weight-input').value=b.weight??'';$('waist-input').value=b.waist??'';$('sleep-input').value=b.sleep??'';$('steps-input').value=b.steps??'';
-    $('fatigue-input').value=b.fatigue??3;$('soreness-input').value=b.soreness??2;$('fatigue-value').textContent=`${$('fatigue-input').value}/10`;$('soreness-value').textContent=`${$('soreness-input').value}/10`;
-    $('pain-input').checked=!!b.pain;$('condition-note').value=b.note??'';
+    [['weight-input',b.weight??''],['waist-input',b.waist??''],['sleep-input',b.sleep??''],['steps-input',b.steps??''],['fatigue-input',b.fatigue??3],['soreness-input',b.soreness??2],['pain-input',!!b.pain],['condition-note',b.note??'']].forEach(([id,value])=>{const field=$(id);if(document.activeElement!==field){if(field.type==='checkbox')field.checked=value;else field.value=value;}});
+    $('fatigue-value').textContent=`${$('fatigue-input').value}/10`;$('soreness-value').textContent=`${$('soreness-input').value}/10`;
     const r=day.reflection||{};[['close-win',r.win??''],['close-hard',r.hard??''],['close-concern',r.concern??''],['close-tomorrow',r.tomorrowConstraints??''],['close-hunger',r.hunger??5],['close-stress',r.stress??5],['close-motivation',r.motivation??5]].forEach(([id,value])=>{const field=$(id);if(document.activeElement!==field)field.value=value;});
     $('close-hunger-value').textContent=`${$('close-hunger').value}/10`;$('close-stress-value').textContent=`${$('close-stress').value}/10`;$('close-motivation-value').textContent=`${$('close-motivation').value}/10`;
     $('day-close-status-record').textContent=day.close?.status==='closed'?`마감 완료 · ${new Date(day.close.closedAt).toLocaleString('ko-KR')}`:day.close?.status==='updated_after_close'?'마감 후 기록이 수정되었습니다. 재마감해야 최신 내용이 상담 자료에 포함됩니다.':day.close?.status==='reopened'?'마감이 해제되었습니다.': '아직 마감하지 않았습니다.';
@@ -405,11 +405,18 @@
   async function signOut(){if(supabaseClient)await supabaseClient.auth.signOut();currentUser=null;updateSyncUI();toast('로그아웃했습니다. 이 기기의 로컬 기록은 유지됩니다.');}
 
   function captureReflectionDraft(){
-    const day=touchDay(selectedDate);
+    const date=selectedDate,day=touchDay(date);
     day.reflection={...(day.reflection||{}),win:$('close-win').value,hard:$('close-hard').value,concern:$('close-concern').value,tomorrowConstraints:$('close-tomorrow').value,hunger:num($('close-hunger').value,5),stress:num($('close-stress').value,5),motivation:num($('close-motivation').value,5)};
     day.updatedAt=new Date().toISOString();day.syncPending=true;
     clearTimeout(reflectionSaveTimer);
-    reflectionSaveTimer=setTimeout(async()=>{try{await saveLocal();if(currentUser&&supabaseClient)await syncOneDay(selectedDate);}catch(e){console.warn('Reflection draft autosave failed',e);}},350);
+    reflectionSaveTimer=setTimeout(async()=>{reflectionSaveTimer=null;try{await saveLocal();if(currentUser&&supabaseClient)await syncOneDay(date);}catch(e){console.warn('Reflection draft autosave failed',e);}},350);
+  }
+  function captureBodyDraft(){
+    const date=selectedDate,day=touchDay(date);
+    day.body={...day.body,weight:$('weight-input').value===''?'':num($('weight-input').value),waist:$('waist-input').value===''?'':num($('waist-input').value),sleep:$('sleep-input').value===''?'':num($('sleep-input').value),steps:$('steps-input').value===''?'':num($('steps-input').value),fatigue:num($('fatigue-input').value,3),soreness:num($('soreness-input').value,2),pain:$('pain-input').checked,note:$('condition-note').value};
+    day.updatedAt=new Date().toISOString();day.syncPending=true;
+    clearTimeout(bodySaveTimer);
+    bodySaveTimer=setTimeout(async()=>{bodySaveTimer=null;try{await saveLocal();if(currentUser&&supabaseClient)await syncOneDay(date);}catch(e){console.warn('Body check-in draft autosave failed',e);}},350);
   }
   function flushReflectionDraft(){
     if(!reflectionSaveTimer)return;
@@ -417,18 +424,26 @@
     try{localStorage.setItem('my-coach-state',JSON.stringify(state));}catch{}
     saveLocal().catch(e=>console.warn('Reflection draft save failed',e));
   }
+  function flushBodyDraft(){
+    if(!bodySaveTimer)return;
+    clearTimeout(bodySaveTimer);bodySaveTimer=null;
+    try{localStorage.setItem('my-coach-state',JSON.stringify(state));}catch{}
+    saveLocal().catch(e=>console.warn('Body check-in draft save failed',e));
+  }
+  function flushAllDrafts(){flushReflectionDraft();flushBodyDraft();}
   function bindEvents(){
     document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>showView(btn.dataset.view)));
-    $('selected-date').addEventListener('change',e=>{selectedDate=e.target.value||todayISO();$('record-date').value=selectedDate;renderAll();});
-    $('record-date').addEventListener('change',e=>{selectedDate=e.target.value||todayISO();$('selected-date').value=selectedDate;renderAll();});
+    $('selected-date').addEventListener('change',e=>{flushAllDrafts();selectedDate=e.target.value||todayISO();$('record-date').value=selectedDate;renderAll();});
+    $('record-date').addEventListener('change',e=>{flushAllDrafts();selectedDate=e.target.value||todayISO();$('selected-date').value=selectedDate;renderAll();});
     $('go-record').addEventListener('click',()=>{showView('record');});
     $('show-evidence').addEventListener('click',()=>{showView('coach');});
     $('edit-plan').addEventListener('click',openPlanEditor);
     $('save-edited-plan').addEventListener('click',e=>{e.preventDefault();savePlanEditor();});
     $('save-measurement').addEventListener('click',saveMeasurement);
+    ['weight-input','waist-input','sleep-input','steps-input','fatigue-input','soreness-input','pain-input','condition-note'].forEach(id=>$(id).addEventListener(id==='pain-input'?'change':'input',captureBodyDraft));
     ['close-hunger','close-stress','close-motivation'].forEach(id=>$(id).addEventListener('input',e=>{$(`${id}-value`).textContent=`${e.target.value}/10`;}));
     ['close-win','close-hard','close-concern','close-tomorrow','close-hunger','close-stress','close-motivation'].forEach(id=>$(id).addEventListener('input',captureReflectionDraft));
-    window.addEventListener('pagehide',flushReflectionDraft);
+    window.addEventListener('pagehide',flushAllDrafts);
     $('close-day-copy').addEventListener('click',closeDayAndCopy);$('reopen-day').addEventListener('click',reopenDay);
     $('fatigue-input').addEventListener('input',e=>$('fatigue-value').textContent=`${e.target.value}/10`);
     $('soreness-input').addEventListener('input',e=>$('soreness-value').textContent=`${e.target.value}/10`);
