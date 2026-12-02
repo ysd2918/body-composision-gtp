@@ -1,4 +1,4 @@
-const CACHE_NAME = "my-coach-shell-v8";
+const CACHE_NAME = "my-coach-shell-v9";
 const APP_SHELL = ["./", "./index.html", "./styles.css", "./decision-engine.js", "./coach-bridge.js", "./app.js", "./config.js", "./manifest.webmanifest", "./assets/icon.svg", "./assets/icon-192.png", "./assets/icon-512.png"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
